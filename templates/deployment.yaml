@@ -1,0 +1,145 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k-security.controllerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k-security.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "k-security.selectorLabels" . | nindent 6 }}
+  replicas: {{ .Values.replicaCount }}
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+      labels:
+        {{- include "k-security.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # --- Init Container ---
+      {{- if .Values.initContainer.enabled }}
+      initContainers:
+      - name: k-security-init
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["/manager"]
+        args:
+          - --init
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+        resources:
+          {{- toYaml .Values.initContainer.resources | nindent 10 }}
+      {{- end }}
+      # --- Main Container ---
+      containers:
+      - command: ["/manager"]
+        args:
+          {{- if .Values.args.leaderElect }}
+          - --leader-elect
+          {{- end }}
+          - --health-probe-bind-address={{ .Values.args.healthProbeBindAddress }}
+          {{- if .Values.logCollector.enabled }}
+          - --log-dir=/var/log/k-security
+          {{- end }}
+          - --zap-log-level=$(LOG_LEVEL)
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        name: manager
+        ports:
+          - name: health
+            containerPort: 8081
+            protocol: TCP
+          {{- if .Values.metrics.enabled }}
+          - name: https-metrics
+            containerPort: {{ .Values.metrics.port }}
+            protocol: TCP
+          {{- end }}
+        env:
+          - name: LOG_LEVEL
+            valueFrom:
+              configMapKeyRef:
+                name: {{ include "k-security.fullname" . }}-config
+                key: LOG_LEVEL
+          - name: SHOW_SCAN_SUMMARY
+            valueFrom:
+              configMapKeyRef:
+                name: {{ include "k-security.fullname" . }}-config
+                key: SHOW_SCAN_SUMMARY
+          - name: SHOW_CLEAN_RESOURCES
+            valueFrom:
+              configMapKeyRef:
+                name: {{ include "k-security.fullname" . }}-config
+                key: SHOW_CLEAN_RESOURCES
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+        livenessProbe:
+          {{- toYaml .Values.livenessProbe | nindent 10 }}
+        readinessProbe:
+          {{- toYaml .Values.readinessProbe | nindent 10 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        volumeMounts:
+          {{- if .Values.logCollector.enabled }}
+          - name: log-volume
+            mountPath: /var/log/k-security
+          {{- end }}
+          {{- with .Values.volumeMounts }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+      # --- Log Collector Sidecar ---
+      {{- if .Values.logCollector.enabled }}
+      - name: log-collector
+        image: "{{ .Values.logCollector.image.repository }}:{{ .Values.logCollector.image.tag }}"
+        command:
+          - /bin/sh
+          - -c
+          - |
+            while [ ! -f /var/log/k-security/manager.log ]; do
+              sleep 1
+            done
+            tail -F /var/log/k-security/manager.log
+        securityContext:
+          {{- toYaml .Values.logCollector.securityContext | nindent 10 }}
+        resources:
+          {{- toYaml .Values.logCollector.resources | nindent 10 }}
+        volumeMounts:
+          - name: log-volume
+            mountPath: /var/log/k-security
+            readOnly: true
+      {{- end }}
+      volumes:
+        {{- if .Values.logCollector.enabled }}
+        - name: log-volume
+          emptyDir: {}
+        {{- end }}
+        {{- with .Values.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      serviceAccountName: {{ include "k-security.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 10
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

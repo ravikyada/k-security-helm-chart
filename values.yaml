@@ -1,0 +1,138 @@
+# Default values for the k-security controller Helm chart.
+
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ravijkyada/k-security
+  tag: latestv13
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+args:
+  leaderElect: true
+  healthProbeBindAddress: ":8081"
+
+# --- Init Container Configuration ---
+# Pre-flight checks: API connectivity, CRD validation, RBAC permissions
+initContainer:
+  enabled: true
+  resources:
+    limits:
+      cpu: 100m
+      memory: 64Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+# --- Log Collector Sidecar Configuration ---
+# Streams operator logs from a shared volume for easy access
+logCollector:
+  enabled: true
+  image:
+    repository: busybox
+    tag: "1.36"
+  securityContext:
+    runAsUser: 65532
+    runAsGroup: 65532
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    limits:
+      cpu: 50m
+      memory: 32Mi
+    requests:
+      cpu: 10m
+      memory: 16Mi
+
+# --- Scanning Configuration ---
+scanning:
+  # Namespaces to skip during security scanning.
+  # Resources in these namespaces will not be evaluated.
+  trustedNamespaces:
+    - kube-system
+    - monitoring
+
+# --- Logging Configuration ---
+logging:
+  # Log level: info, debug, or error.
+  # "info"  = only security findings and important messages (recommended).
+  # "debug" = verbose logs including per-resource scan messages.
+  level: info
+  # Show "Scan complete" summary after each resource scan.
+  # Default: false (suppresses per-resource summary lines).
+  showScanSummary: false
+  # Show "No security issues found" messages for clean resources.
+  # Set to true to log when a resource passes all security checks.
+  # Default: false (only resources with findings are logged).
+  showCleanResources: false
+
+metrics:
+  enabled: true
+  port: 8443
+  service:
+    type: ClusterIP
+    annotations: {}
+  serviceMonitor:
+    enabled: false
+    insecureSkipVerify: true
+
+networkPolicy:
+  allowMetricsTraffic: false
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: health
+  initialDelaySeconds: 15
+  periodSeconds: 20
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: health
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+volumes: []
+volumeMounts: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
