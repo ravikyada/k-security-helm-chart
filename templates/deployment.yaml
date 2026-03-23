@@ -65,6 +65,11 @@ spec:
             protocol: TCP
           {{- end }}
         env:
+          - name: DEFAULT_SCAN_INTERVAL
+            valueFrom:
+              configMapKeyRef:
+                name: {{ include "k-security.fullname" . }}-config
+                key: DEFAULT_SCAN_INTERVAL
           - name: LOG_LEVEL
             valueFrom:
               configMapKeyRef:

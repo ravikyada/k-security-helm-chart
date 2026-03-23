@@ -7,6 +7,7 @@ metadata:
     {{- include "k-security.labels" . | nindent 4 }}
 data:
   TRUSTED_NAMESPACES: {{ .Values.scanning.trustedNamespaces | join "," | quote }}
+  DEFAULT_SCAN_INTERVAL: {{ .Values.scanning.scanInterval | default "5m" | quote }}
   LOG_LEVEL: {{ .Values.logging.level | quote }}
   SHOW_SCAN_SUMMARY: {{ .Values.logging.showScanSummary | quote }}
   SHOW_CLEAN_RESOURCES: {{ .Values.logging.showCleanResources | quote }}

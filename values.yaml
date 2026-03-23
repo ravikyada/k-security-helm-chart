@@ -7,7 +7,7 @@ fullnameOverride: ""
 
 image:
   repository: ravijkyada/k-security
-  tag: latestv13
+  tag: latestv14
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -80,6 +80,8 @@ scanning:
   trustedNamespaces:
     - kube-system
     - monitoring
+  # Default interval for full cluster scans.
+  scanInterval: 10m
 
 # --- Logging Configuration ---
 logging:
