@@ -7,7 +7,7 @@ fullnameOverride: ""
 
 image:
   repository: ravijkyada/k-security
-  tag: latestv14
+  tag: latestv20
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
